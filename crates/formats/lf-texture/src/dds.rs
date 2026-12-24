@@ -35,9 +35,15 @@ pub fn to_dds(dict: &Dictionary, entry: &Entry) -> Result<Vec<u8>, Error> {
         return Err(Error::DdsUnsupported("non-2D textures"));
     }
     let levels = rec.levels.max(1);
-    let mut data = Vec::new();
-    for level in 0..levels {
-        data.extend_from_slice(dict.level_data(entry, level)?);
+    // Validate and borrow the mip slices before allocating the output. Only
+    // the final DDS buffer needs to own a copy of the texels.
+    let top = dict.level_data(entry, 0)?;
+    let mut remaining = Vec::with_capacity(usize::from(levels - 1));
+    let mut data_len = top.len();
+    for level in 1..levels {
+        let mip = dict.level_data(entry, level)?;
+        data_len += mip.len();
+        remaining.push(mip);
     }
 
     let mut header = [0u8; 124];
@@ -45,7 +51,6 @@ pub fn to_dds(dict: &Dictionary, entry: &Entry) -> Result<Vec<u8>, Error> {
         h[off..off + 4].copy_from_slice(&v.to_le_bytes());
     };
 
-    let top = dict.level_data(entry, 0)?;
     let mut flags = CAPS | HEIGHT | WIDTH | PIXELFORMAT;
     if levels > 1 {
         flags |= MIPMAPCOUNT;
@@ -102,9 +107,12 @@ pub fn to_dds(dict: &Dictionary, entry: &Entry) -> Result<Vec<u8>, Error> {
     }
     put(&mut header, 104, caps);
 
-    let mut out = Vec::with_capacity(4 + 124 + data.len());
+    let mut out = Vec::with_capacity(4 + header.len() + data_len);
     out.extend_from_slice(b"DDS ");
     out.extend_from_slice(&header);
-    out.extend_from_slice(&data);
+    out.extend_from_slice(top);
+    for mip in remaining {
+        out.extend_from_slice(mip);
+    }
     Ok(out)
 }
