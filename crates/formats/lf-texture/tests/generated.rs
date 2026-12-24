@@ -247,6 +247,28 @@ fn dds_export_reads_back() {
     }
 }
 
+#[test]
+fn dds_rejects_missing_second_level() {
+    // Fill exactly one 256-byte resource page so padding cannot supply level 1.
+    let tex = Tex {
+        name: "pack:/two-levels.dds".into(),
+        width: 16,
+        height: 16,
+        format: D3DFormat::CODE_L8,
+        levels: 2,
+        stride: 16,
+        data: vec![42; 256],
+    };
+    let (sys, gfx) = write_dict(&[tex]);
+    let dict = Dictionary::parse(&rsc5(RESOURCE_TYPE_TEXTURE, &sys, &gfx)).unwrap();
+    let entry = &dict.entries()[0];
+    assert_eq!(dict.level_data(entry, 0).unwrap().len(), 256);
+    assert!(matches!(
+        to_dds(&dict, entry),
+        Err(lf_texture::Error::OutOfBounds { offset: 256, .. })
+    ));
+}
+
 /// Parse, then touch every level through every accessor.
 fn exercise(file: &[u8]) {
     let Ok(dict) = Dictionary::parse(file) else {
