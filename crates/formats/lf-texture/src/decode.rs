@@ -119,6 +119,10 @@ fn decode_blocks(
     block_len: usize,
     decode: fn(&[u8], &mut [[u8; 4]; 16]),
 ) -> Result<Vec<u8>, Error> {
+    // A zero-width level can still have many rows, all of them empty.
+    if width == 0 || height == 0 {
+        return Ok(Vec::new());
+    }
     let blocks_x = width.div_ceil(4) as usize;
     let blocks_y = height.div_ceil(4) as usize;
     let need = blocks_x * blocks_y * block_len;
@@ -317,6 +321,20 @@ mod tests {
         assert_eq!(px, vec![3, 2, 1, 4, 7, 6, 5, 8]);
         let px = decode_to_rgba8(D3DFormat::L8, 2, 1, &[0, 200]).unwrap();
         assert_eq!(px, vec![0, 0, 0, 255, 200, 200, 200, 255]);
+    }
+
+    #[test]
+    fn empty_block_levels_need_no_data() {
+        for format in [D3DFormat::Dxt1, D3DFormat::Dxt3, D3DFormat::Dxt5] {
+            for (width, height) in [(0, u32::MAX), (u32::MAX, 0), (0, 0)] {
+                let pixels = decode_to_rgba8(format, width, height, &[]).unwrap();
+                assert!(pixels.is_empty());
+            }
+        }
+        assert!(matches!(
+            decode_to_rgba8(D3DFormat::Unknown(9), 0, 0, &[]),
+            Err(Error::UnknownFormat(9))
+        ));
     }
 
     #[test]

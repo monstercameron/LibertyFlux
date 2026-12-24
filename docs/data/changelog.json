@@ -1,8 +1,17 @@
 [
   {
+    "date": "2026-12-23",
+    "title": "Skip empty block rows when decoding DXT textures",
+    "commit": null,
+    "changes": [
+      "Return an empty pixel buffer immediately when either dimension is zero. This avoids walking every row of a tall, zero-width texture.",
+      "Test empty DXT1, DXT3 and DXT5 levels and check that unknown formats still return an error."
+    ]
+  },
+  {
     "date": "2026-10-12",
     "title": "Devlog: hourly review, 04:40 on 12 October",
-    "commit": null,
+    "commit": "2850fc193680c2f89d6c4801dd2a63074fe13f33",
     "summary": "One row added to the day's hourly reviews.",
     "changes": [
       "The last thirty lanes ended by themselves and are imported: 35,421 bytes verified in the final ninety minutes, 22,609 bytes an hour, with the share recorded on the current checker up to 55%.",
